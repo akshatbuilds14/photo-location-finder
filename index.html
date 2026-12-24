@@ -1,0 +1,1022 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Photo Location Finder — by Akshat Ojha</title>
+    <meta name="description" content="Check if a photo secretly contains GPS location data. Runs 100% in your browser — your photo is never uploaded." />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #e9f0ec;
+        --bg-soft: #f4f8f5;
+        --card: #ffffff;
+        --ink: #1d2b26;
+        --muted: #5a6d64;
+        --line: #d3dfd7;
+        --accent: #0f766e;
+        --accent-ink: #ffffff;
+        --accent-soft: #e0f0ec;
+        --amber-bg: #fdf3e0;
+        --amber-line: #ecd9ac;
+        --amber-ink: #7a5a14;
+        --good-bg: #e4f3ea;
+        --good-line: #b9ddc6;
+        --good-ink: #14532d;
+        --shadow: 0 10px 30px rgba(29, 64, 52, 0.10);
+        --radius: 20px;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #141d19;
+          --bg-soft: #18231e;
+          --card: #1f2c26;
+          --ink: #e7f0ea;
+          --muted: #a3b8ac;
+          --line: #31443a;
+          --accent: #2dd4bf;
+          --accent-ink: #06231e;
+          --accent-soft: #173a34;
+          --amber-bg: #33290f;
+          --amber-line: #5c4a1c;
+          --amber-ink: #f2d492;
+          --good-bg: #173325;
+          --good-line: #2c5c40;
+          --good-ink: #a7e8c0;
+          --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+        }
+      }
+      * { box-sizing: border-box; }
+      html { -webkit-text-size-adjust: 100%; }
+      body {
+        margin: 0;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        background: var(--bg);
+        color: var(--ink);
+        line-height: 1.55;
+        padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+      }
+      button, a.btn { min-height: 44px; }
+      .wrap { max-width: 1080px; margin: 0 auto; padding: 28px 18px 10px; }
+
+      /* ---------- Hero ---------- */
+      .hero { text-align: center; padding: 18px 6px 8px; }
+      .pin-badge {
+        display: inline-flex; align-items: center; gap: 8px;
+        background: var(--accent-soft); color: var(--accent);
+        font-weight: 700; font-size: 0.86rem;
+        padding: 7px 14px; border-radius: 999px;
+      }
+      @media (prefers-color-scheme: dark) { .pin-badge { color: var(--accent); } }
+      .pin-badge svg { width: 16px; height: 16px; flex: none; }
+      h1 {
+        font-family: Georgia, "Times New Roman", serif;
+        font-size: clamp(2rem, 6vw, 3.2rem);
+        line-height: 1.12; margin: 16px auto 10px; max-width: 720px;
+        font-weight: 700; letter-spacing: -0.01em;
+      }
+      .hero p.lead { color: var(--muted); font-size: 1.06rem; max-width: 640px; margin: 0 auto; }
+      .hero p.lead strong { color: var(--ink); }
+
+      /* ---------- Pinned tip ---------- */
+      .pinned-note {
+        margin: 24px auto 0; max-width: 760px;
+        background: var(--amber-bg); border: 1px solid var(--amber-line);
+        border-radius: var(--radius); box-shadow: var(--shadow);
+        padding: 18px 20px 16px; text-align: left;
+      }
+      .pinned-note h2 {
+        margin: 0 0 10px; font-size: 1.02rem; color: var(--amber-ink);
+        display: flex; align-items: center; gap: 8px;
+      }
+      .pinned-note h2 .pin { font-size: 1.15rem; line-height: 1; }
+      .pinned-note ul { margin: 0; padding: 0; list-style: none; }
+      .pinned-note li {
+        display: flex; gap: 10px; align-items: flex-start;
+        margin: 8px 0; font-size: 0.97rem; color: var(--ink);
+      }
+      .pinned-note li .mark {
+        flex: none; width: 22px; height: 22px; margin-top: 1px;
+        border-radius: 50%; display: flex; align-items: center; justify-content: center;
+        font-size: 0.8rem; font-weight: 800;
+      }
+      .pinned-note li .mark.yes { background: var(--good-bg); color: var(--good-ink); border: 1px solid var(--good-line); }
+      .pinned-note li .mark.no { background: var(--card); color: var(--amber-ink); border: 1px solid var(--amber-line); }
+      .pinned-note li strong { color: var(--ink); }
+      .pinned-note p {
+        margin: 12px 0 0; padding-top: 12px; border-top: 1px solid var(--amber-line);
+        color: var(--amber-ink); font-size: 0.94rem;
+      }
+
+      /* ---------- Drop zone ---------- */
+      .dropzone {
+        margin: 26px auto 0; max-width: 760px;
+        background: var(--card); border: 2px dashed var(--line);
+        border-radius: var(--radius); box-shadow: var(--shadow);
+        padding: 38px 22px 30px; text-align: center;
+        transition: border-color .15s ease, background .15s ease, transform .15s ease;
+      }
+      .dropzone.dragging { border-color: var(--accent); background: var(--accent-soft); transform: scale(1.01); }
+      .dropzone .icon {
+        width: 64px; height: 64px; margin: 0 auto 14px;
+        border-radius: 18px; background: var(--accent-soft);
+        display: flex; align-items: center; justify-content: center;
+      }
+      .dropzone .icon svg { width: 32px; height: 32px; stroke: var(--accent); }
+      .dropzone h2 { margin: 0 0 6px; font-size: 1.25rem; }
+      .dropzone p { margin: 0 auto 20px; color: var(--muted); max-width: 480px; font-size: 0.97rem; }
+      .btn-row { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
+      .btn {
+        display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+        font: inherit; font-weight: 700; font-size: 1rem;
+        border-radius: 999px; padding: 12px 26px; cursor: pointer;
+        border: 2px solid transparent; text-decoration: none;
+      }
+      .btn-primary { background: var(--accent); color: var(--accent-ink); }
+      .btn-primary:hover { filter: brightness(1.07); }
+      .btn-ghost { background: transparent; color: var(--accent); border-color: var(--accent); }
+      .btn-ghost:hover { background: var(--accent-soft); }
+      .privacy-note {
+        display: flex; gap: 8px; align-items: flex-start; justify-content: center;
+        margin: 20px auto 0; max-width: 560px; color: var(--muted); font-size: 0.9rem; text-align: left;
+      }
+      .privacy-note svg { width: 18px; height: 18px; flex: none; margin-top: 2px; stroke: var(--accent); }
+      .privacy-note strong { color: var(--ink); }
+
+      /* ---------- Result ---------- */
+      .result { margin: 28px auto 0; max-width: 920px; display: none; }
+      .result.show { display: block; }
+      .result-card {
+        background: var(--card); border: 1px solid var(--line);
+        border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden;
+      }
+      .result-grid { display: grid; grid-template-columns: 340px 1fr; }
+      .preview-pane { background: var(--bg-soft); display: flex; align-items: center; justify-content: center; min-height: 280px; }
+      .preview-pane img { width: 100%; height: 100%; max-height: 520px; object-fit: cover; display: block; }
+      .preview-fallback { padding: 34px 22px; text-align: center; color: var(--muted); font-size: 0.95rem; }
+      .preview-fallback svg { width: 44px; height: 44px; stroke: var(--muted); margin-bottom: 8px; }
+      .details-pane { padding: 24px 24px 22px; min-width: 0; }
+      .file-line { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; }
+      .file-name { font-weight: 700; word-break: break-all; }
+      .chip {
+        font-size: 0.78rem; font-weight: 700; padding: 3px 10px; border-radius: 999px;
+        background: var(--accent-soft); color: var(--accent);
+      }
+      .chip.demo { background: var(--amber-bg); color: var(--amber-ink); border: 1px solid var(--amber-line); }
+
+      .gps-box { border-radius: 16px; padding: 18px; margin-bottom: 18px; border: 1px solid; }
+      .gps-box.found { background: var(--good-bg); border-color: var(--good-line); }
+      .gps-box.missing { background: var(--amber-bg); border-color: var(--amber-line); }
+      .gps-box h3 { margin: 0 0 6px; font-size: 1.12rem; display: flex; align-items: center; gap: 9px; }
+      .gps-box h3 svg { width: 22px; height: 22px; flex: none; }
+      .gps-box.found h3 { color: var(--good-ink); }
+      .gps-box.found h3 svg { stroke: var(--good-ink); }
+      .gps-box.missing h3 { color: var(--amber-ink); }
+      .gps-box.missing h3 svg { stroke: var(--amber-ink); }
+      .coords {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: clamp(1.15rem, 4.5vw, 1.5rem); font-weight: 700; letter-spacing: 0.01em;
+        margin: 4px 0 2px; word-break: break-all;
+      }
+      .coords-dms { color: var(--muted); font-size: 0.92rem; margin: 0 0 14px; }
+      .gps-box p { margin: 0 0 8px; font-size: 0.96rem; }
+      .gps-box ul { margin: 6px 0 2px; padding-left: 20px; font-size: 0.95rem; }
+      .gps-box li { margin: 4px 0; }
+      .gps-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+      .gps-actions .btn { padding: 10px 20px; font-size: 0.95rem; }
+
+      .meta-title { font-size: 0.95rem; font-weight: 800; margin: 4px 0 10px; }
+      .meta-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 18px; }
+      .meta-item { background: var(--bg-soft); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; min-width: 0; }
+      .meta-item .k { font-size: 0.78rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+      .meta-item .v { font-weight: 650; margin-top: 2px; word-break: break-word; }
+      .result-foot { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; padding: 16px 24px; border-top: 1px solid var(--line); }
+      .result-foot p { margin: 0; color: var(--muted); font-size: 0.9rem; }
+
+      /* ---------- Sections ---------- */
+      section.block { max-width: 920px; margin: 42px auto 0; }
+      section.block > h2 {
+        font-family: Georgia, "Times New Roman", serif;
+        font-size: clamp(1.45rem, 4vw, 1.9rem); margin: 0 0 8px;
+      }
+      section.block > p.sub { color: var(--muted); margin: 0 0 20px; max-width: 680px; }
+      .steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+      .step { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; box-shadow: var(--shadow); }
+      .step .num {
+        width: 36px; height: 36px; border-radius: 50%; background: var(--accent); color: var(--accent-ink);
+        font-weight: 800; display: flex; align-items: center; justify-content: center; margin-bottom: 12px;
+      }
+      .step h3 { margin: 0 0 6px; font-size: 1.02rem; }
+      .step p { margin: 0; color: var(--muted); font-size: 0.94rem; }
+      .step code { background: var(--accent-soft); padding: 1px 6px; border-radius: 6px; font-size: 0.88em; }
+
+      .safe-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+      .safe-card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; box-shadow: var(--shadow); }
+      .safe-card h3 { margin: 0 0 12px; font-size: 1.08rem; display: flex; align-items: center; gap: 10px; }
+      .safe-card h3 svg { width: 24px; height: 24px; stroke: var(--accent); flex: none; }
+      .safe-card ol { margin: 0; padding-left: 22px; color: var(--muted); font-size: 0.96rem; }
+      .safe-card li { margin: 7px 0; }
+      .safe-card li strong { color: var(--ink); }
+      .safe-note {
+        margin-top: 16px; background: var(--amber-bg); border: 1px solid var(--amber-line);
+        color: var(--amber-ink); border-radius: 16px; padding: 16px 18px; font-size: 0.96rem;
+      }
+      .safe-note strong { color: inherit; }
+
+      footer { text-align: center; color: var(--muted); padding: 44px 18px 34px; font-size: 0.95rem; }
+      footer strong { color: var(--ink); }
+
+      .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+      @media (max-width: 760px) {
+        .result-grid { grid-template-columns: 1fr; }
+        .preview-pane { min-height: 0; }
+        .preview-pane img { max-height: 340px; }
+        .steps { grid-template-columns: 1fr; }
+        .safe-grid { grid-template-columns: 1fr; }
+        .meta-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 10px; }
+        .details-pane { padding: 20px 16px 18px; }
+        .result-foot { padding: 14px 16px; }
+        .btn-row .btn { flex: 1 1 auto; }
+      }
+      @media (max-width: 400px) {
+        .meta-grid { grid-template-columns: 1fr; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .dropzone { transition: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="wrap">
+      <header class="hero">
+        <span class="pin-badge">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-5.5-7-11a7 7 0 1 1 14 0c0 5.5-7 11-7 11z"/><circle cx="12" cy="10" r="2.8"/></svg>
+          Photo Location Finder
+        </span>
+        <h1>Where was this photo taken?</h1>
+        <p class="lead">
+          Most phone photos secretly carry <strong>GPS coordinates</strong> inside them — called EXIF data.
+          Drop a photo here and see exactly what location it reveals, before you share it with anyone.
+        </p>
+      </header>
+
+      <aside class="pinned-note" aria-label="Pinned tip about WhatsApp document photos">
+        <h2><span class="pin" aria-hidden="true">📌</span> Pinned tip — the Document photo secret</h2>
+        <ul>
+          <li>
+            <span class="mark yes" aria-hidden="true">✓</span>
+            <span>Was the photo sent as a <strong>Document on WhatsApp</strong>? Then its <strong>hidden location stays inside the file</strong> — this tool can find it.</span>
+          </li>
+          <li>
+            <span class="mark no" aria-hidden="true">✕</span>
+            <span>Was the photo sent <strong>normally on WhatsApp / Instagram</strong>? Then these apps <strong>remove the location first</strong> — nothing will be found.</span>
+          </li>
+        </ul>
+        <p>One more condition: <strong>camera location must have been ON</strong> when the photo was taken — only then is the location saved in the photo.</p>
+      </aside>
+
+      <div class="dropzone" id="dropzone">
+        <div class="icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="15" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="m4 18 5.5-5 3.5 3.5L17 12l3 3.4"/></svg>
+        </div>
+        <h2>Drop a photo here</h2>
+        <p>Drag &amp; drop a JPG photo, or tap below to pick one from your gallery. Original camera photos work best.</p>
+        <div class="btn-row">
+          <button class="btn btn-primary" id="pickBtn" type="button">Choose a photo</button>
+          <button class="btn btn-ghost" id="demoBtn" type="button">Try a demo photo</button>
+        </div>
+        <input type="file" id="fileInput" accept="image/*,.heic,.heif" hidden />
+        <p class="privacy-note">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3"/></svg>
+          <span><strong>100% private:</strong> your photo is read only inside this browser tab. It is <strong>never uploaded</strong> to any server — there is no server. Close the tab and it's gone.</span>
+        </p>
+      </div>
+
+      <div class="result" id="result" aria-live="polite">
+        <div class="result-card">
+          <div class="result-grid">
+            <div class="preview-pane" id="previewPane"></div>
+            <div class="details-pane">
+              <div class="file-line">
+                <span class="file-name" id="fileName"></span>
+                <span class="chip" id="fileTypeChip"></span>
+                <span class="chip demo" id="demoChip" hidden>Demo photo</span>
+              </div>
+              <div id="gpsArea"></div>
+              <p class="meta-title">Photo details</p>
+              <div class="meta-grid" id="metaGrid"></div>
+            </div>
+          </div>
+          <div class="result-foot">
+            <p>Checked locally in your browser — nothing was uploaded.</p>
+            <button class="btn btn-ghost" id="againBtn" type="button">Check another photo</button>
+          </div>
+        </div>
+      </div>
+
+      <section class="block" aria-labelledby="howTitle">
+        <h2 id="howTitle">How this works</h2>
+        <p class="sub">No magic, no server — just a few lines of JavaScript reading the hidden data your camera already wrote into the file.</p>
+        <div class="steps">
+          <div class="step">
+            <div class="num">1</div>
+            <h3>Photo stays on your device</h3>
+            <p>The file is opened with the browser's File API and read as raw bytes. Nothing is sent anywhere.</p>
+          </div>
+          <div class="step">
+            <div class="num">2</div>
+            <h3>EXIF tags are parsed</h3>
+            <p>A small hand-written parser reads the JPEG's EXIF block and pulls out tags like <code>GPSLatitude</code>, camera model, and date taken.</p>
+          </div>
+          <div class="step">
+            <div class="num">3</div>
+            <h3>Coordinates become a place</h3>
+            <p>GPS is stored as degrees, minutes and seconds. It's converted to decimal coordinates you can open in Google Maps.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="block" aria-labelledby="safeTitle">
+        <h2 id="safeTitle">Stay safe: turn off location tags</h2>
+        <p class="sub">If a photo above showed your location, anyone you send the original file to can see it too. Switch it off once and forget about it.</p>
+        <div class="safe-grid">
+          <div class="safe-card">
+            <h3>
+              <svg viewBox="0 0 24 24" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg>
+              On Android
+            </h3>
+            <ol>
+              <li>Open the <strong>Camera</strong> app and tap the <strong>Settings</strong> (gear) icon.</li>
+              <li>Find <strong>Location tags</strong> (or "Save location") and turn it <strong>off</strong>.</li>
+              <li>Already took the photo? In Google Photos, open it, tap <strong>⋮ → Edit location</strong> is view-only — so before sharing, use <strong>Share → remove location</strong> if your gallery offers it, or send a screenshot instead.</li>
+            </ol>
+          </div>
+          <div class="safe-card">
+            <h3>
+              <svg viewBox="0 0 24 24" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg>
+              On iPhone
+            </h3>
+            <ol>
+              <li>Open <strong>Settings → Privacy &amp; Security → Location Services</strong>.</li>
+              <li>Tap <strong>Camera</strong> and choose <strong>Never</strong>.</li>
+              <li>Sharing an old photo? In the share sheet, tap <strong>Options</strong> at the top and turn <strong>Location</strong> off before sending.</li>
+            </ol>
+          </div>
+        </div>
+        <p class="safe-note">
+          <strong>Good to know:</strong> WhatsApp, Instagram and most social apps strip location data automatically when you post —
+          but sending the original file (email, Drive, Telegram "as file", AirDrop) keeps the GPS inside. That's exactly what this tool checks.
+        </p>
+      </section>
+    </main>
+
+    <footer>Built by <strong>Akshat Ojha</strong> · Photo Location Finder</footer>
+
+    <script>
+      "use strict";
+
+      /* ============================================================
+         Photo Location Finder — pure client-side EXIF parser.
+         The selected file is read as bytes in this tab only.
+         Nothing is uploaded anywhere.
+         ============================================================ */
+
+      var dropzone = document.getElementById("dropzone");
+      var fileInput = document.getElementById("fileInput");
+      var resultEl = document.getElementById("result");
+      var previewPane = document.getElementById("previewPane");
+      var gpsArea = document.getElementById("gpsArea");
+      var metaGrid = document.getElementById("metaGrid");
+      var currentObjectUrl = null;
+
+      document.getElementById("pickBtn").addEventListener("click", function () { fileInput.click(); });
+      document.getElementById("againBtn").addEventListener("click", function () {
+        fileInput.value = "";
+        fileInput.click();
+      });
+      document.getElementById("demoBtn").addEventListener("click", function () { runDemo(); });
+      fileInput.addEventListener("change", function () {
+        if (fileInput.files && fileInput.files[0]) processFile(fileInput.files[0], false);
+      });
+
+      ["dragenter", "dragover"].forEach(function (ev) {
+        dropzone.addEventListener(ev, function (e) { e.preventDefault(); dropzone.classList.add("dragging"); });
+      });
+      ["dragleave", "drop"].forEach(function (ev) {
+        dropzone.addEventListener(ev, function (e) { e.preventDefault(); dropzone.classList.remove("dragging"); });
+      });
+      dropzone.addEventListener("drop", function (e) {
+        var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if (f) processFile(f, false);
+      });
+      // Stop the browser from opening a dropped file if it misses the zone.
+      ["dragover", "drop"].forEach(function (ev) {
+        window.addEventListener(ev, function (e) { e.preventDefault(); });
+      });
+
+      /* ---------------- EXIF parsing ---------------- */
+
+      var TYPE_SIZES = { 1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 7: 1, 9: 4, 10: 8 };
+
+      function asciiAt(view, offset, length) {
+        var s = "";
+        for (var i = 0; i < length && offset + i < view.byteLength; i++) {
+          s += String.fromCharCode(view.getUint8(offset + i));
+        }
+        return s;
+      }
+
+      // Locate the TIFF block inside JPEG / PNG / WebP / TIFF containers.
+      function findTiffStart(view) {
+        var len = view.byteLength;
+        if (len < 12) return -1;
+
+        // JPEG: FF D8, then scan segments for APP1 "Exif\0\0"
+        if (view.getUint8(0) === 0xff && view.getUint8(1) === 0xd8) {
+          var pos = 2;
+          while (pos + 4 <= len) {
+            if (view.getUint8(pos) !== 0xff) break;
+            var marker = view.getUint8(pos + 1);
+            if (marker === 0xd9 || marker === 0xda) break; // end / start of scan
+            var segLen = view.getUint16(pos + 2, false);
+            if (segLen < 2) break;
+            if (marker === 0xe1 && pos + 10 <= len && asciiAt(view, pos + 4, 6) === "Exif\0\0") {
+              return pos + 10;
+            }
+            pos += 2 + segLen;
+          }
+          return -1;
+        }
+
+        // PNG: 89 50 4E 47 ... chunks, look for eXIf (raw TIFF inside)
+        if (view.getUint8(0) === 0x89 && asciiAt(view, 1, 3) === "PNG") {
+          var p = 8;
+          while (p + 8 <= len) {
+            var chunkLen = view.getUint32(p, false);
+            var type = asciiAt(view, p + 4, 4);
+            if (type === "eXIf") return p + 8;
+            if (type === "IEND") break;
+            p += 12 + chunkLen;
+          }
+          return -1;
+        }
+
+        // WebP: RIFF....WEBP, chunks, look for EXIF (raw TIFF inside)
+        if (asciiAt(view, 0, 4) === "RIFF" && asciiAt(view, 8, 4) === "WEBP") {
+          var w = 12;
+          while (w + 8 <= len) {
+            var wType = asciiAt(view, w, 4);
+            var wLen = view.getUint32(w + 4, true);
+            if (wType === "EXIF") return w + 8;
+            w += 8 + wLen + (wLen % 2);
+          }
+          return -1;
+        }
+
+        // Raw TIFF
+        var head = asciiAt(view, 0, 2);
+        if (head === "II" || head === "MM") return 0;
+
+        return -1;
+      }
+
+      function isHeic(view, file) {
+        var name = (file.name || "").toLowerCase();
+        if (/\.(heic|heif)$/.test(name)) return true;
+        if (file.type === "image/heic" || file.type === "image/heif") return true;
+        if (view.byteLength >= 12 && asciiAt(view, 4, 4) === "ftyp") {
+          var brand = asciiAt(view, 8, 4);
+          return ["heic", "heix", "hevc", "mif1", "mif2", "heim", "heis"].indexOf(brand) !== -1;
+        }
+        return false;
+      }
+
+      function parseTiff(view, tiffStart) {
+        var endianMark = asciiAt(view, tiffStart, 2);
+        var little;
+        if (endianMark === "II") little = true;
+        else if (endianMark === "MM") little = false;
+        else throw new Error("bad-tiff");
+
+        function u16(off) { return view.getUint16(tiffStart + off, little); }
+        function u32(off) { return view.getUint32(tiffStart + off, little); }
+        function i32(off) { return view.getInt32(tiffStart + off, little); }
+
+        if (u16(2) !== 42) throw new Error("bad-tiff");
+
+        function readIfd(offset) {
+          var entries = {};
+          if (!offset || tiffStart + offset + 2 > view.byteLength) return entries;
+          var count = u16(offset);
+          for (var i = 0; i < count; i++) {
+            var entryOff = offset + 2 + i * 12;
+            if (tiffStart + entryOff + 12 > view.byteLength) break;
+            var tag = u16(entryOff);
+            entries[tag] = {
+              type: u16(entryOff + 2),
+              count: u32(entryOff + 4),
+              fieldOff: entryOff + 8 // offset (rel. to TIFF) of the 4-byte value/pointer field
+            };
+          }
+          return entries;
+        }
+
+        // Decode one IFD entry into a JS value (string / number / number[]).
+        function decode(entry) {
+          if (!entry) return null;
+          var size = (TYPE_SIZES[entry.type] || 1) * entry.count;
+          var dataOff = size <= 4 ? entry.fieldOff : u32(entry.fieldOff);
+          if (tiffStart + dataOff + size > view.byteLength && entry.type !== 2) {
+            // Clamp gracefully for slightly malformed files.
+            if (tiffStart + dataOff >= view.byteLength) return null;
+          }
+          var i, values = [];
+          switch (entry.type) {
+            case 2: // ASCII
+              var str = "";
+              for (i = 0; i < entry.count && tiffStart + dataOff + i < view.byteLength; i++) {
+                var code = view.getUint8(tiffStart + dataOff + i);
+                if (code === 0) break;
+                str += String.fromCharCode(code);
+              }
+              return str.trim();
+            case 1: case 7: // BYTE / UNDEFINED
+              for (i = 0; i < entry.count; i++) values.push(view.getUint8(tiffStart + dataOff + i));
+              return values;
+            case 3: // SHORT
+              for (i = 0; i < entry.count; i++) values.push(u16(dataOff + i * 2));
+              return values;
+            case 4: // LONG
+              for (i = 0; i < entry.count; i++) values.push(u32(dataOff + i * 4));
+              return values;
+            case 9: // SLONG
+              for (i = 0; i < entry.count; i++) values.push(i32(dataOff + i * 4));
+              return values;
+            case 5: // RATIONAL
+              for (i = 0; i < entry.count; i++) {
+                var num = u32(dataOff + i * 8), den = u32(dataOff + i * 8 + 4);
+                values.push(den === 0 ? 0 : num / den);
+              }
+              return values;
+            case 10: // SRATIONAL
+              for (i = 0; i < entry.count; i++) {
+                var snum = i32(dataOff + i * 8), sden = i32(dataOff + i * 8 + 4);
+                values.push(sden === 0 ? 0 : snum / sden);
+              }
+              return values;
+            default:
+              return null;
+          }
+        }
+
+        function firstNum(entry) {
+          var v = decode(entry);
+          if (Array.isArray(v) && v.length) return v[0];
+          return typeof v === "number" ? v : null;
+        }
+        function str(entry) {
+          var v = decode(entry);
+          return typeof v === "string" && v ? v : null;
+        }
+
+        var ifd0 = readIfd(u32(4));
+        var exif = {};
+        var gps = {};
+        var exifPtr = firstNum(ifd0[0x8769]);
+        if (exifPtr) exif = readIfd(exifPtr);
+        var gpsPtr = firstNum(ifd0[0x8825]);
+        if (gpsPtr) gps = readIfd(gpsPtr);
+
+        var data = {
+          hasExif: true,
+          make: str(ifd0[0x010f]),
+          model: str(ifd0[0x0110]),
+          lens: str(exif[0xa434]),
+          dateTime: str(exif[0x9003]) || str(ifd0[0x0132]) || str(exif[0x9004]),
+          pixelX: firstNum(exif[0xa002]) || firstNum(ifd0[0x0100]),
+          pixelY: firstNum(exif[0xa003]) || firstNum(ifd0[0x0101]),
+          iso: firstNum(exif[0x8827]),
+          aperture: firstNum(exif[0x829d]),
+          shutter: firstNum(exif[0x829a]),
+          focal: firstNum(exif[0x920a]),
+          focal35: firstNum(exif[0xa405]),
+          flash: firstNum(exif[0x9209]),
+          gps: null
+        };
+
+        var latRef = str(gps[0]);
+        var latVals = decode(gps[1]);
+        var lonRef = str(gps[2]);
+        var lonVals = decode(gps[3]);
+        if (Array.isArray(latVals) && latVals.length >= 3 &&
+            Array.isArray(lonVals) && lonVals.length >= 3) {
+          var lat = latVals[0] + latVals[1] / 60 + latVals[2] / 3600;
+          var lon = lonVals[0] + lonVals[1] / 60 + lonVals[2] / 3600;
+          if (latRef === "S") lat = -lat;
+          if (lonRef === "W") lon = -lon;
+          if (isFinite(lat) && isFinite(lon) && (lat !== 0 || lon !== 0)) {
+            var alt = firstNum(gps[6]);
+            var altRef = firstNum(gps[5]);
+            if (alt !== null && altRef === 1) alt = -alt;
+            data.gps = {
+              lat: lat, lon: lon,
+              latDms: latVals, lonDms: lonVals,
+              latRef: latRef || (lat >= 0 ? "N" : "S"),
+              lonRef: lonRef || (lon >= 0 ? "E" : "W"),
+              altitude: alt,
+              date: str(gps[29])
+            };
+          }
+        }
+        return data;
+      }
+
+      function parsePhoto(buffer, file) {
+        var view = new DataView(buffer);
+        if (isHeic(view, file)) return { heic: true, hasExif: false, gps: null };
+        var tiffStart = findTiffStart(view);
+        if (tiffStart < 0) return { hasExif: false, gps: null };
+        return parseTiff(view, tiffStart);
+      }
+
+      /* ---------------- Formatting helpers ---------------- */
+
+      function formatBytes(n) {
+        if (!n && n !== 0) return "—";
+        if (n < 1024) return n + " B";
+        if (n < 1024 * 1024) return (n / 1024).toFixed(1) + " KB";
+        return (n / (1024 * 1024)).toFixed(2) + " MB";
+      }
+
+      function formatDate(raw) {
+        if (!raw) return null;
+        var m = raw.match(/^(\d{4}):(\d{2}):(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/);
+        if (!m) return raw;
+        var months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+        var hour = parseInt(m[4], 10);
+        var ampm = hour >= 12 ? "PM" : "AM";
+        var h12 = hour % 12 === 0 ? 12 : hour % 12;
+        return parseInt(m[3], 10) + " " + months[parseInt(m[2], 10) - 1] + " " + m[1] +
+               ", " + h12 + ":" + m[5] + " " + ampm;
+      }
+
+      function formatShutter(sec) {
+        if (!sec) return null;
+        if (sec >= 1) return (Math.round(sec * 10) / 10) + " s";
+        return "1/" + Math.round(1 / sec) + " s";
+      }
+
+      function trimNum(n, digits) {
+        return String(parseFloat(n.toFixed(digits)));
+      }
+
+      function dmsText(vals, ref) {
+        return trimNum(vals[0], 0) + "° " + trimNum(vals[1], 0) + "′ " +
+               trimNum(vals[2], 2) + "″ " + ref;
+      }
+
+      function esc(s) {
+        return String(s).replace(/[&<>"']/g, function (c) {
+          return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+        });
+      }
+
+      /* ---------------- Rendering ---------------- */
+
+      function metaItem(label, value) {
+        if (value === null || value === undefined || value === "") return "";
+        return '<div class="meta-item"><div class="k">' + esc(label) +
+               '</div><div class="v">' + esc(value) + "</div></div>";
+      }
+
+      function renderGps(data, file) {
+        if (data.gps) {
+          var lat = data.gps.lat, lon = data.gps.lon;
+          var latStr = lat.toFixed(6), lonStr = lon.toFixed(6);
+          var mapsUrl = "https://www.google.com/maps?q=" + latStr + "," + lonStr;
+          var osmUrl = "https://www.openstreetmap.org/?mlat=" + latStr + "&mlon=" + lonStr +
+                       "#map=16/" + latStr + "/" + lonStr;
+          var altLine = (data.gps.altitude !== null && data.gps.altitude !== undefined)
+            ? " · Altitude " + trimNum(data.gps.altitude, 1) + " m" : "";
+          gpsArea.innerHTML =
+            '<div class="gps-box found">' +
+              '<h3><svg viewBox="0 0 24 24" fill="none" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-5.5-7-11a7 7 0 1 1 14 0c0 5.5-7 11-7 11z"/><circle cx="12" cy="10" r="2.8"/></svg>' +
+              "Location found in this photo</h3>" +
+              '<p class="coords">' + latStr + ", " + lonStr + "</p>" +
+              '<p class="coords-dms">' + esc(dmsText(data.gps.latDms, data.gps.latRef)) + " · " +
+                esc(dmsText(data.gps.lonDms, data.gps.lonRef)) + altLine + "</p>" +
+              "<p>Anyone who receives this original file can see exactly where it was taken. " +
+              "Turn off location tags (below) before sharing photos like this.</p>" +
+              '<div class="gps-actions">' +
+                '<a class="btn btn-primary" href="' + mapsUrl + '" target="_blank" rel="noopener">Open in Google Maps</a>' +
+                '<a class="btn btn-ghost" href="' + osmUrl + '" target="_blank" rel="noopener">OpenStreetMap</a>' +
+                '<button class="btn btn-ghost" type="button" id="copyBtn">Copy coordinates</button>' +
+              "</div>" +
+            "</div>";
+          var copyBtn = document.getElementById("copyBtn");
+          copyBtn.addEventListener("click", function () {
+            var text = latStr + ", " + lonStr;
+            function done() {
+              copyBtn.textContent = "Copied ✓";
+              setTimeout(function () { copyBtn.textContent = "Copy coordinates"; }, 2000);
+            }
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(text).then(done, function () { fallbackCopy(text); done(); });
+            } else { fallbackCopy(text); done(); }
+          });
+          return;
+        }
+
+        var title, body;
+        if (data.heic) {
+          title = "HEIC photo — location can't be read here";
+          body = "<p>This is an iPhone HEIC photo. Browsers can't read its hidden EXIF data directly, " +
+                 "so this tool can't tell whether it carries GPS.</p>" +
+                 "<ul><li>On your iPhone, open the photo and swipe up — if a map appears, it has location.</li>" +
+                 "<li>Or convert it to JPG (Share → Options → Most Compatible) and check that file here.</li></ul>";
+        } else if (!data.hasExif) {
+          title = "No location found in this photo";
+          body = "<p>This file has no EXIF data at all, so there's no GPS hidden inside it. That usually means:</p>" +
+                 "<ul><li>It came through <strong>WhatsApp, Instagram or another app</strong> that strips metadata, or</li>" +
+                 "<li>It's a <strong>screenshot</strong> or an edited/exported copy, or</li>" +
+                 "<li>Location tags were already off when it was taken. Safe to share.</li></ul>";
+        } else {
+          title = "No location found in this photo";
+          body = "<p>This photo has camera details, but no GPS coordinates — so it doesn't reveal where it was taken. That usually means:</p>" +
+                 "<ul><li><strong>Location tags were off</strong> in the camera when it was shot, or</li>" +
+                 "<li>It was shared through <strong>WhatsApp / social media</strong>, which removes location, or</li>" +
+                 "<li>The phone had no GPS fix at that moment.</li></ul>" +
+                 "<p>Safe to share — this one isn't giving your location away.</p>";
+        }
+        gpsArea.innerHTML =
+          '<div class="gps-box missing">' +
+            '<h3><svg viewBox="0 0 24 24" fill="none" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-5.5-7-11a7 7 0 1 1 14 0c0 5.5-7 11-7 11z"/><circle cx="12" cy="10" r="2.8"/><path d="m4 4 16 16"/></svg>' +
+            esc(title) + "</h3>" + body +
+          "</div>";
+      }
+
+      function fallbackCopy(text) {
+        var ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed"; ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand("copy"); } catch (e) { /* clipboard unavailable */ }
+        document.body.removeChild(ta);
+      }
+
+      function renderMeta(data, file, imgDims) {
+        var camera = null;
+        if (data.make && data.model) {
+          camera = data.model.toLowerCase().indexOf(data.make.toLowerCase()) === 0
+            ? data.model : data.make + " " + data.model;
+        } else {
+          camera = data.model || data.make || null;
+        }
+        var dims = null;
+        if (imgDims) dims = imgDims.w + " × " + imgDims.h + " px";
+        else if (data.pixelX && data.pixelY) dims = data.pixelX + " × " + data.pixelY + " px";
+
+        var focal = null;
+        if (data.focal) {
+          focal = trimNum(data.focal, 1) + " mm";
+          if (data.focal35 && Math.round(data.focal35) !== Math.round(data.focal)) {
+            focal += " (" + Math.round(data.focal35) + " mm equiv.)";
+          }
+        }
+
+        var html = "";
+        html += metaItem("Camera / phone", camera);
+        html += metaItem("Lens", data.lens);
+        html += metaItem("Date & time taken", formatDate(data.dateTime));
+        html += metaItem("Dimensions", dims);
+        html += metaItem("File size", formatBytes(file.size));
+        html += metaItem("ISO", data.iso ? String(Math.round(data.iso)) : null);
+        html += metaItem("Aperture", data.aperture ? "f/" + trimNum(data.aperture, 1) : null);
+        html += metaItem("Shutter speed", formatShutter(data.shutter));
+        html += metaItem("Focal length", focal);
+        if (data.flash !== null && data.flash !== undefined) {
+          html += metaItem("Flash", (data.flash & 1) ? "Fired" : "Did not fire");
+        }
+        if (!data.hasExif && !data.heic) {
+          html += metaItem("EXIF data", "None found in this file");
+        }
+        metaGrid.innerHTML = html;
+      }
+
+      function showPreview(file) {
+        if (currentObjectUrl) URL.revokeObjectURL(currentObjectUrl);
+        currentObjectUrl = URL.createObjectURL(file);
+        previewPane.innerHTML = "";
+        var img = document.createElement("img");
+        img.alt = "Preview of " + file.name;
+        img.src = currentObjectUrl;
+        img.onerror = function () {
+          previewPane.innerHTML =
+            '<div class="preview-fallback">' +
+            '<svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="15" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="m4 18 5.5-5 3.5 3.5L17 12l3 3.4"/></svg>' +
+            "<div>This browser can't preview this format,<br>but the details on the right still apply.</div></div>";
+        };
+        previewPane.appendChild(img);
+        return img;
+      }
+
+      function processFile(file, isDemo) {
+        if (!file) return;
+        document.getElementById("fileName").textContent = file.name || "Photo";
+        var ext = (file.name || "").split(".").pop().toUpperCase();
+        document.getElementById("fileTypeChip").textContent =
+          (ext && ext.length <= 5 ? ext : "IMAGE") + " · " + formatBytes(file.size);
+        document.getElementById("demoChip").hidden = !isDemo;
+
+        var img = showPreview(file);
+        resultEl.classList.add("show");
+        gpsArea.innerHTML = '<div class="gps-box missing"><h3>Reading photo…</h3><p>Checking for hidden location data.</p></div>';
+        metaGrid.innerHTML = "";
+
+        var dimsPromise = new Promise(function (resolve) {
+          if (img.complete && img.naturalWidth) { resolve({ w: img.naturalWidth, h: img.naturalHeight }); return; }
+          img.addEventListener("load", function () {
+            resolve(img.naturalWidth ? { w: img.naturalWidth, h: img.naturalHeight } : null);
+          });
+          img.addEventListener("error", function () { resolve(null); });
+          setTimeout(function () { resolve(null); }, 4000);
+        });
+
+        file.arrayBuffer().then(function (buffer) {
+          var data;
+          try {
+            data = parsePhoto(buffer, file);
+          } catch (err) {
+            data = { hasExif: false, gps: null, unreadable: true };
+          }
+          renderGps(data, file);
+          return dimsPromise.then(function (dims) {
+            renderMeta(data, file, dims);
+            resultEl.scrollIntoView({ behavior: "smooth", block: "start" });
+          });
+        }).catch(function () {
+          gpsArea.innerHTML =
+            '<div class="gps-box missing"><h3>Couldn\'t read that file</h3>' +
+            "<p>Something went wrong opening it. Try an original JPG photo from your camera roll.</p></div>";
+        });
+      }
+
+      /* ---------------- Demo photo ----------------
+         Builds a real JPEG in the browser and injects a genuine
+         EXIF block (GPS: New Delhi) into it, then runs it through
+         the exact same parser as a user photo. Clearly labelled. */
+
+      function buildDemoExifSegment() {
+        // Little-endian TIFF layout:
+        // header(8) IFD0(66) ExifIFD(90) GPSIFD(78) then external data.
+        var EXIF_OFF = 8 + 66;        // 74
+        var GPS_OFF = EXIF_OFF + 90;  // 164
+        var DATA_OFF = GPS_OFF + 78;  // 242
+        var buf = new ArrayBuffer(1024);
+        var v = new DataView(buf);
+        var bytes = new Uint8Array(buf);
+        var cursor = DATA_OFF;
+
+        function putString(s) {
+          var off = cursor;
+          for (var i = 0; i < s.length; i++) bytes[cursor++] = s.charCodeAt(i);
+          bytes[cursor++] = 0;
+          if (cursor % 2) cursor++; // word-align
+          return off;
+        }
+        function putRationals(pairs) {
+          var off = cursor;
+          pairs.forEach(function (p) {
+            v.setUint32(cursor, p[0], true);
+            v.setUint32(cursor + 4, p[1], true);
+            cursor += 8;
+          });
+          return off;
+        }
+        function entry(ifdOff, index, tag, type, count, value) {
+          var o = ifdOff + 2 + index * 12;
+          v.setUint16(o, tag, true);
+          v.setUint16(o + 2, type, true);
+          v.setUint32(o + 4, count, true);
+          if (type === 3 && count === 1) v.setUint16(o + 8, value, true);
+          else v.setUint32(o + 8, value, true);
+        }
+        function inlineAscii(ifdOff, index, tag, s) {
+          var o = ifdOff + 2 + index * 12;
+          v.setUint16(o, tag, true);
+          v.setUint16(o + 2, 2, true);
+          v.setUint32(o + 4, s.length + 1, true);
+          for (var i = 0; i < s.length; i++) bytes[o + 8 + i] = s.charCodeAt(i);
+          bytes[o + 8 + s.length] = 0;
+        }
+
+        // TIFF header
+        bytes[0] = 0x49; bytes[1] = 0x49; // "II"
+        v.setUint16(2, 42, true);
+        v.setUint32(4, 8, true);
+
+        // External data first (offsets known before writing entries)
+        var makeOff = putString("DemoPhone");
+        var modelOff = putString("DemoPhone 14");
+        var dateOff = putString("2026:12:24 16:57:00");
+        var exposureOff = putRationals([[1, 250]]);
+        var fnumberOff = putRationals([[18, 10]]);
+        var focalOff = putRationals([[26, 1]]);
+        // New Delhi: 28°36'50.04"N, 77°12'32.4"E
+        var latOff = putRationals([[28, 1], [36, 1], [5004, 100]]);
+        var lonOff = putRationals([[77, 1], [12, 1], [3240, 100]]);
+        var altOff = putRationals([[216, 1]]);
+
+        // IFD0 (5 entries)
+        v.setUint16(8, 5, true);
+        entry(8, 0, 0x010f, 2, 10, makeOff);       // Make
+        entry(8, 1, 0x0110, 2, 13, modelOff);      // Model
+        entry(8, 2, 0x0132, 2, 20, dateOff);       // DateTime
+        entry(8, 3, 0x8769, 4, 1, EXIF_OFF);       // Exif IFD pointer
+        entry(8, 4, 0x8825, 4, 1, GPS_OFF);        // GPS IFD pointer
+        v.setUint32(8 + 2 + 5 * 12, 0, true);
+
+        // Exif IFD (7 entries)
+        v.setUint16(EXIF_OFF, 7, true);
+        entry(EXIF_OFF, 0, 0x829a, 5, 1, exposureOff); // ExposureTime 1/250
+        entry(EXIF_OFF, 1, 0x829d, 5, 1, fnumberOff);  // FNumber f/1.8
+        entry(EXIF_OFF, 2, 0x8827, 3, 1, 64);          // ISO 64
+        entry(EXIF_OFF, 3, 0x9003, 2, 20, dateOff);    // DateTimeOriginal
+        entry(EXIF_OFF, 4, 0x920a, 5, 1, focalOff);    // FocalLength 26mm
+        entry(EXIF_OFF, 5, 0xa002, 4, 1, 800);         // PixelXDimension
+        entry(EXIF_OFF, 6, 0xa003, 4, 1, 600);         // PixelYDimension
+        v.setUint32(EXIF_OFF + 2 + 7 * 12, 0, true);
+
+        // GPS IFD (6 entries)
+        v.setUint16(GPS_OFF, 6, true);
+        inlineAscii(GPS_OFF, 0, 0, "N");           // GPSLatitudeRef
+        entry(GPS_OFF, 1, 1, 5, 3, latOff);        // GPSLatitude
+        inlineAscii(GPS_OFF, 2, 2, "E");           // GPSLongitudeRef
+        entry(GPS_OFF, 3, 3, 5, 3, lonOff);        // GPSLongitude
+        v.setUint16(GPS_OFF + 2 + 4 * 12, 5, true);
+        v.setUint16(GPS_OFF + 2 + 4 * 12 + 2, 1, true); // AltitudeRef BYTE
+        v.setUint32(GPS_OFF + 2 + 4 * 12 + 4, 1, true);
+        bytes[GPS_OFF + 2 + 4 * 12 + 8] = 0;       // above sea level
+        entry(GPS_OFF, 5, 6, 5, 1, altOff);        // GPSAltitude
+        v.setUint32(GPS_OFF + 2 + 6 * 12, 0, true);
+
+        var tiff = bytes.slice(0, cursor);
+        // Wrap as JPEG APP1 segment: FF E1 <len> "Exif\0\0" <tiff>
+        var segLen = 2 + 6 + tiff.length;
+        var seg = new Uint8Array(2 + segLen);
+        seg[0] = 0xff; seg[1] = 0xe1;
+        seg[2] = (segLen >> 8) & 0xff; seg[3] = segLen & 0xff;
+        seg.set([0x45, 0x78, 0x69, 0x66, 0, 0], 4); // Exif\0\0
+        seg.set(tiff, 10);
+        return seg;
+      }
+
+      function runDemo() {
+        var canvas = document.createElement("canvas");
+        canvas.width = 800; canvas.height = 600;
+        var ctx = canvas.getContext("2d");
+        var sky = ctx.createLinearGradient(0, 0, 0, 600);
+        sky.addColorStop(0, "#a8d8ea");
+        sky.addColorStop(0.6, "#e8f4f0");
+        sky.addColorStop(1, "#cdeac0");
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, 800, 600);
+        ctx.fillStyle = "#ffd97a";
+        ctx.beginPath(); ctx.arc(650, 120, 52, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#7fb069";
+        ctx.beginPath();
+        ctx.moveTo(0, 600); ctx.quadraticCurveTo(220, 380, 460, 520);
+        ctx.quadraticCurveTo(640, 620, 800, 500); ctx.lineTo(800, 600);
+        ctx.closePath(); ctx.fill();
+        ctx.fillStyle = "#588157";
+        ctx.beginPath();
+        ctx.moveTo(0, 600); ctx.quadraticCurveTo(300, 480, 800, 580);
+        ctx.lineTo(800, 600); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = "#1d2b26";
+        ctx.font = "700 34px Georgia, serif";
+        ctx.fillText("Demo photo", 36, 64);
+        ctx.font = "20px sans-serif";
+        ctx.fillStyle = "#41544a";
+        ctx.fillText("GPS hidden inside: New Delhi", 36, 96);
+
+        canvas.toBlob(function (blob) {
+          if (!blob) return;
+          blob.arrayBuffer().then(function (buffer) {
+            var jpeg = new Uint8Array(buffer);
+            var seg = buildDemoExifSegment();
+            var out = new Uint8Array(jpeg.length + seg.length);
+            out.set(jpeg.slice(0, 2), 0);          // SOI
+            out.set(seg, 2);                        // EXIF APP1
+            out.set(jpeg.slice(2), 2 + seg.length); // rest of JPEG
+            var file = new File([out], "demo-photo-new-delhi.jpg", { type: "image/jpeg" });
+            processFile(file, true);
+          });
+        }, "image/jpeg", 0.9);
+      }
+    </script>
+  </body>
+</html>
